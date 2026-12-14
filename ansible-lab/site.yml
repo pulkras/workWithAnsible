@@ -1,0 +1,49 @@
+---
+- name: Deploy configurable website
+  hosts: staging
+  become: true
+
+  vars:
+    app_name: "my-second-website"
+    root_dir: "/var/www/my-second-site"
+    nginx_port: 8081
+
+  tasks:
+    - name: Create website directory
+      ansible.builtin.file:
+        path: "{{ root_dir }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Generate website HTML page
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: "{{ root_dir }}/index.html"
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Generate Nginx configuration
+      ansible.builtin.template:
+        src: templates/nginx.conf.j2
+        dest: "/etc/nginx/sites-available/{{ app_name | replace(' ', '-') | lower }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Enable website configuration
+      ansible.builtin.file:
+        src: "/etc/nginx/sites-available/{{ app_name | replace(' ', '-') | lower }}"
+        dest: "/etc/nginx/sites-enabled/{{ app_name | replace(' ', '-') | lower }}"
+        state: link
+    
+    - name: Check Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
